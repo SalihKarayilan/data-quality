@@ -29,8 +29,10 @@ def build_ods():
     query = """
     TRUNCATE TABLE ods.orders;
     INSERT INTO ods.orders (order_id, customer_id, order_date, status, amount, loaded_at)
-    SELECT order_id, customer_id, order_date, status, amount, CURRENT_TIMESTAMP
-    FROM raw.orders;
+    SELECT DISTINCT ON (order_id)
+           order_id, customer_id, order_date, status, amount, CURRENT_TIMESTAMP
+    FROM raw.orders
+    ORDER BY order_id, loaded_at DESC;
     """
     with engine.begin() as conn:
         conn.execute(text(query))
