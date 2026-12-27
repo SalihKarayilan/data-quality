@@ -13,3 +13,4 @@ def test_tc01_recovery_and_zero_false_positives(harness):
     assert rca_df.empty
     assert after_recon["reconciliation_status"] == "MATCHED"
     assert after_recon["quarantined_count"] == 0
+    assert (after_df["delay_min"] >= 0).all(), f"Negatif gecikme tespit edildi: {after_df[['full_table', 'delay_min']]}"

@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -8,6 +9,7 @@ sys.path.append(str(PROJECT_ROOT / "src"))
 
 from root_cause_analysis import (
     NB_FEATURES,
+    apply_deterministic_rules,
     attach_gemini_explanations,
     detect_active_anomalies,
     train_root_cause_classifier,
@@ -20,7 +22,7 @@ def test_isolation_forest_healthy_baseline_zero_false_positives():
     df = pd.DataFrame([
         {
             "measured_at": ts, "layer_name": "raw", "table_name": "orders", "column_name": "-",
-            "row_count": 153962.0, "null_ratio": 0.0095, "duplicate_ratio": 0.5016,
+            "row_count": 76731.0, "null_ratio": 0.0095, "duplicate_ratio": 0.0,
             "freshness_delay_minutes": 1.0, "orphan_ratio": 0.0, "rule_violation_ratio": 0.0, "schema_hash": "h1",
         },
         {
@@ -30,6 +32,35 @@ def test_isolation_forest_healthy_baseline_zero_false_positives():
         },
     ])
     assert detect_active_anomalies(df).empty
+
+
+def test_tc02_raw_orders_null_spike_classified_as_upstream_api_failure():
+    """raw.orders %8 NULL sıçramasında PIPELINE_RETRY_ERROR yerine UPSTREAM_API_FAILURE etiketlendiğini doğrular."""
+    ts = pd.Timestamp("2026-11-26 21:00:00")
+    df = pd.DataFrame([
+        {
+            "measured_at": ts, "layer_name": "raw", "table_name": "orders", "column_name": "-",
+            "row_count": 76731.0, "null_ratio": 0.0902, "duplicate_ratio": 0.0,
+            "freshness_delay_minutes": 0.08, "orphan_ratio": 0.0, "rule_violation_ratio": 0.0, "schema_hash": "h1",
+        },
+        {
+            "measured_at": ts, "layer_name": "raw", "table_name": "orders", "column_name": "customer_id",
+            "row_count": 76731.0, "null_ratio": 0.0902, "duplicate_ratio": 0.0,
+            "freshness_delay_minutes": 0.08, "orphan_ratio": 0.0, "rule_violation_ratio": 0.0, "schema_hash": "h1",
+        },
+    ])
+    anomalies = detect_active_anomalies(df)
+    assert len(anomalies) == 2
+
+    clf = train_root_cause_classifier()
+    nb_input = anomalies[NB_FEATURES].copy()
+    nb_input["duplicate_ratio"] = anomalies["duplicate_delta"]
+    probs = clf.predict_proba(nb_input)
+    anomalies["predicted_root_cause"] = clf.classes_[probs.argmax(axis=1)]
+    anomalies["confidence"] = probs.max(axis=1).round(4)
+
+    anomalies = apply_deterministic_rules(anomalies)
+    assert set(anomalies["predicted_root_cause"]) == {"UPSTREAM_API_FAILURE"}
 
 
 def test_naive_bayes_all_six_classes():

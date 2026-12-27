@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
@@ -215,9 +216,14 @@ def setup_schemas_and_tables(engine):
         "payment_status": statuses,
         "paid_amount": pd.to_numeric(orders_df["amount"], errors="coerce").fillna(0.0),
         "paid_at": pd.to_datetime(orders_df["order_date"]) + pd.to_timedelta(rng.integers(1, 15, size=len(orders_df)), unit="m"),
-        "loaded_at": pd.Timestamp.now(),
+        "loaded_at": pd.Timestamp.now("UTC").tz_localize(None),
     })
     payments_df.to_sql("payments", engine, schema="raw", if_exists="append", index=False)
+
+    # PostgreSQL UTC saati ile tam hizalama (raw.orders ile birebir tutarlı)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE raw.payments SET loaded_at = CURRENT_TIMESTAMP;"))
+
     print(f"-> raw.payments tablosu oluşturuldu ve {len(payments_df)} ödeme kaydı yüklendi.")
 
     # İlk uçtan uca yüklemeyi (raw -> staging -> ods -> dwh -> dm) çalıştır

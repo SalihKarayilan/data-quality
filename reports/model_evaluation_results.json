@@ -1,0 +1,770 @@
+{
+  "generated_at": "2026-12-20 17:23:28",
+  "classes": [
+    "HEALTHY",
+    "UPSTREAM_API_FAILURE",
+    "PIPELINE_RETRY_ERROR",
+    "SOURCE_INGESTION_DELAY",
+    "REFERENTIAL_INTEGRITY_ERROR",
+    "BUSINESS_RULE_VIOLATION",
+    "SCHEMA_DRIFT"
+  ],
+  "chaos_scenarios": {
+    "n_samples": 15,
+    "hybrid": {
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "weighted_f1": 1.0,
+      "binary_errors": {
+        "tp": 13,
+        "tn": 2,
+        "fp": 0,
+        "fn": 0,
+        "fpr": 0.0,
+        "fnr": 0.0,
+        "binary_accuracy": 1.0,
+        "binary_precision": 1.0,
+        "binary_recall": 1.0,
+        "binary_f1": 1.0
+      },
+      "per_class": {
+        "HEALTHY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "UPSTREAM_API_FAILURE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "SCHEMA_DRIFT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 1
+        }
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "rule_only_baseline": {
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "weighted_f1": 1.0,
+      "binary_errors": {
+        "tp": 13,
+        "tn": 2,
+        "fp": 0,
+        "fn": 0,
+        "fpr": 0.0,
+        "fnr": 0.0,
+        "binary_accuracy": 1.0,
+        "binary_precision": 1.0,
+        "binary_recall": 1.0,
+        "binary_f1": 1.0
+      },
+      "per_class": {
+        "HEALTHY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "UPSTREAM_API_FAILURE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2
+        },
+        "SCHEMA_DRIFT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 1
+        }
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "isolation_forest_only": {
+      "accuracy": null,
+      "macro_f1": null,
+      "binary_errors": {
+        "tp": 3,
+        "tn": 2,
+        "fp": 0,
+        "fn": 10,
+        "fpr": 0.0,
+        "fnr": 0.7692,
+        "binary_accuracy": 0.3333,
+        "binary_precision": 1.0,
+        "binary_recall": 0.2308,
+        "binary_f1": 0.375
+      },
+      "per_class_anomaly_rate": {
+        "HEALTHY": {
+          "detected_as_anomaly": 0,
+          "total": 2,
+          "rate": 0.0
+        },
+        "UPSTREAM_API_FAILURE": {
+          "detected_as_anomaly": 0,
+          "total": 3,
+          "rate": 0.0
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "detected_as_anomaly": 0,
+          "total": 3,
+          "rate": 0.0
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "detected_as_anomaly": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "detected_as_anomaly": 0,
+          "total": 2,
+          "rate": 0.0
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "detected_as_anomaly": 1,
+          "total": 2,
+          "rate": 0.5
+        },
+        "SCHEMA_DRIFT": {
+          "detected_as_anomaly": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      }
+    },
+    "details": [
+      {
+        "case_id": "TC-01-raw.orders",
+        "true": "HEALTHY",
+        "hybrid_pred": "HEALTHY",
+        "rule_pred": "HEALTHY",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-01-raw.payments",
+        "true": "HEALTHY",
+        "hybrid_pred": "HEALTHY",
+        "rule_pred": "HEALTHY",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-02-raw.orders",
+        "true": "UPSTREAM_API_FAILURE",
+        "hybrid_pred": "UPSTREAM_API_FAILURE",
+        "rule_pred": "UPSTREAM_API_FAILURE",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-02-ods.orders",
+        "true": "UPSTREAM_API_FAILURE",
+        "hybrid_pred": "UPSTREAM_API_FAILURE",
+        "rule_pred": "UPSTREAM_API_FAILURE",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-02-dwh.fact_sales",
+        "true": "UPSTREAM_API_FAILURE",
+        "hybrid_pred": "UPSTREAM_API_FAILURE",
+        "rule_pred": "UPSTREAM_API_FAILURE",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-03-raw.orders",
+        "true": "PIPELINE_RETRY_ERROR",
+        "hybrid_pred": "PIPELINE_RETRY_ERROR",
+        "rule_pred": "PIPELINE_RETRY_ERROR",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-03-raw.payments",
+        "true": "PIPELINE_RETRY_ERROR",
+        "hybrid_pred": "PIPELINE_RETRY_ERROR",
+        "rule_pred": "PIPELINE_RETRY_ERROR",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-04-raw.orders",
+        "true": "SOURCE_INGESTION_DELAY",
+        "hybrid_pred": "SOURCE_INGESTION_DELAY",
+        "rule_pred": "SOURCE_INGESTION_DELAY",
+        "if_only_pred": "ANOMALY"
+      },
+      {
+        "case_id": "TC-04-ods.orders",
+        "true": "SOURCE_INGESTION_DELAY",
+        "hybrid_pred": "SOURCE_INGESTION_DELAY",
+        "rule_pred": "SOURCE_INGESTION_DELAY",
+        "if_only_pred": "ANOMALY"
+      },
+      {
+        "case_id": "TC-05-dwh.fact_sales",
+        "true": "REFERENTIAL_INTEGRITY_ERROR",
+        "hybrid_pred": "REFERENTIAL_INTEGRITY_ERROR",
+        "rule_pred": "REFERENTIAL_INTEGRITY_ERROR",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-06-raw.orders",
+        "true": "BUSINESS_RULE_VIOLATION",
+        "hybrid_pred": "BUSINESS_RULE_VIOLATION",
+        "rule_pred": "BUSINESS_RULE_VIOLATION",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-07-raw.orders",
+        "true": "SCHEMA_DRIFT",
+        "hybrid_pred": "SCHEMA_DRIFT",
+        "rule_pred": "SCHEMA_DRIFT",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-08-raw.payments",
+        "true": "PIPELINE_RETRY_ERROR",
+        "hybrid_pred": "PIPELINE_RETRY_ERROR",
+        "rule_pred": "PIPELINE_RETRY_ERROR",
+        "if_only_pred": "HEALTHY"
+      },
+      {
+        "case_id": "TC-08-raw.orders",
+        "true": "BUSINESS_RULE_VIOLATION",
+        "hybrid_pred": "BUSINESS_RULE_VIOLATION",
+        "rule_pred": "BUSINESS_RULE_VIOLATION",
+        "if_only_pred": "ANOMALY"
+      },
+      {
+        "case_id": "TC-08-dwh.fact_sales",
+        "true": "REFERENTIAL_INTEGRITY_ERROR",
+        "hybrid_pred": "REFERENTIAL_INTEGRITY_ERROR",
+        "rule_pred": "REFERENTIAL_INTEGRITY_ERROR",
+        "if_only_pred": "HEALTHY"
+      }
+    ]
+  },
+  "synthetic_benchmark": {
+    "n_samples": 560,
+    "hybrid": {
+      "accuracy": 0.9768,
+      "macro_precision": 0.9785,
+      "macro_recall": 0.9768,
+      "macro_f1": 0.9771,
+      "weighted_f1": 0.9771,
+      "binary_errors": {
+        "tp": 469,
+        "tn": 78,
+        "fp": 2,
+        "fn": 11,
+        "fpr": 0.025,
+        "fnr": 0.0229,
+        "binary_accuracy": 0.9768,
+        "binary_precision": 0.9958,
+        "binary_recall": 0.9771,
+        "binary_f1": 0.9863
+      },
+      "per_class": {
+        "HEALTHY": {
+          "precision": 0.8764,
+          "recall": 0.975,
+          "f1": 0.9231,
+          "support": 80
+        },
+        "UPSTREAM_API_FAILURE": {
+          "precision": 0.9733,
+          "recall": 0.9125,
+          "f1": 0.9419,
+          "support": 80
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "precision": 1.0,
+          "recall": 0.95,
+          "f1": 0.9744,
+          "support": 80
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 80
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 80
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 80
+        },
+        "SCHEMA_DRIFT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 80
+        }
+      },
+      "confusion_matrix": [
+        [
+          78,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          73,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          76,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          80,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          80,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          80,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          80
+        ]
+      ]
+    },
+    "rule_only_baseline": {
+      "accuracy": 0.8839,
+      "macro_precision": 0.9267,
+      "macro_recall": 0.8839,
+      "macro_f1": 0.8891,
+      "weighted_f1": 0.8891,
+      "binary_errors": {
+        "tp": 421,
+        "tn": 74,
+        "fp": 6,
+        "fn": 59,
+        "fpr": 0.075,
+        "fnr": 0.1229,
+        "binary_accuracy": 0.8839,
+        "binary_precision": 0.9859,
+        "binary_recall": 0.8771,
+        "binary_f1": 0.9283
+      },
+      "per_class": {
+        "HEALTHY": {
+          "precision": 0.5564,
+          "recall": 0.925,
+          "f1": 0.6948,
+          "support": 80
+        },
+        "UPSTREAM_API_FAILURE": {
+          "precision": 1.0,
+          "recall": 0.6125,
+          "f1": 0.7597,
+          "support": 80
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571,
+          "support": 80
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "precision": 0.9302,
+          "recall": 1.0,
+          "f1": 0.9639,
+          "support": 80
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "precision": 1.0,
+          "recall": 0.925,
+          "f1": 0.961,
+          "support": 80
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "precision": 1.0,
+          "recall": 0.975,
+          "f1": 0.9873,
+          "support": 80
+        },
+        "SCHEMA_DRIFT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 80
+        }
+      },
+      "confusion_matrix": [
+        [
+          74,
+          0,
+          0,
+          6,
+          0,
+          0,
+          0
+        ],
+        [
+          31,
+          49,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          0,
+          60,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          80,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          74,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          78,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          80
+        ]
+      ]
+    },
+    "isolation_forest_only": {
+      "accuracy": null,
+      "macro_f1": null,
+      "binary_errors": {
+        "tp": 215,
+        "tn": 31,
+        "fp": 49,
+        "fn": 265,
+        "fpr": 0.6125,
+        "fnr": 0.5521,
+        "binary_accuracy": 0.4393,
+        "binary_precision": 0.8144,
+        "binary_recall": 0.4479,
+        "binary_f1": 0.578
+      },
+      "per_class_anomaly_rate": {
+        "HEALTHY": {
+          "detected_as_anomaly": 49,
+          "total": 80,
+          "rate": 0.6125
+        },
+        "UPSTREAM_API_FAILURE": {
+          "detected_as_anomaly": 74,
+          "total": 80,
+          "rate": 0.925
+        },
+        "PIPELINE_RETRY_ERROR": {
+          "detected_as_anomaly": 61,
+          "total": 80,
+          "rate": 0.7625
+        },
+        "SOURCE_INGESTION_DELAY": {
+          "detected_as_anomaly": 80,
+          "total": 80,
+          "rate": 1.0
+        },
+        "REFERENTIAL_INTEGRITY_ERROR": {
+          "detected_as_anomaly": 0,
+          "total": 80,
+          "rate": 0.0
+        },
+        "BUSINESS_RULE_VIOLATION": {
+          "detected_as_anomaly": 0,
+          "total": 80,
+          "rate": 0.0
+        },
+        "SCHEMA_DRIFT": {
+          "detected_as_anomaly": 0,
+          "total": 80,
+          "rate": 0.0
+        }
+      }
+    }
+  },
+  "latencies": {
+    "ml_pipeline_ms": {
+      "mean": 315.95,
+      "p95": 333.78,
+      "min": 293.3,
+      "max": 343.32,
+      "runs": 10
+    },
+    "fallback_503_ms": {
+      "mean": 0.476,
+      "p95": 0.748,
+      "min": 0.267,
+      "max": 0.804,
+      "runs": 10,
+      "sample": "[raw.orders | Güven: %99.0] Kaynak API veya üst katman veri aktarımında eksik alan (NULL) artışı tespit edildi; ilgili ETL görevindeki kaynak şema doğrulaması ve API yanıt kontrolleri gözden geçirilmelidir."
+    },
+    "gemini_live": {
+      "status": "LIVE_SUCCESS",
+      "latency_ms": 3055.98,
+      "sample": "**Kök Neden:** Upstream ödeme API'sinin HTTP 5xx hataları döndürmesi veya rate-limit uygulaması nedeniyle `raw.orders` tablosuna eksik payload akmış, bu da Isolation Forest'ın anomal olarak skorladığı hacim ve yapısal bozulmalara yol açmıştır.  **Çözüm Aksiyonu:** Airflow DAG'ını durdurup ilgili upstream endpoint için backoff mekanizmalı retry mantığı entegre edilmeli, ardından eksik veriler API'den replay edilerek staging katmanından itibaren pipeline tetiklenmelidir."
+    }
+  },
+  "figures": [
+    "reports\\figures\\confusion_matrix.png",
+    "reports\\figures\\baseline_vs_hybrid.png",
+    "reports\\figures\\latency_benchmark.png"
+  ]
+}

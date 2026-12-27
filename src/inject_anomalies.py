@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from sqlalchemy import create_engine, text
 
 # Host (Windows) üzerinden bağlandığımız için localhost ve 5433 portu

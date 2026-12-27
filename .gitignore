@@ -1,5 +1,37 @@
-﻿.venv/
-logs/
-data/
-.env
+﻿# Python sanal ortamlar ve önbellekler
+.venv/
+venv/
+env/
 __pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Test ve kalite araçları önbellekleri
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE ve editör ayarları
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Ortam değişkenleri ve gizli anahtarlar
+.env
+.env.local
+.env.*.local
+
+# Airflow logları ve üretilen sentetik veri çıktıları
+logs/
+*.log
+data/
+
+# İşletim sistemi dosyaları
+.DS_Store
+Thumbs.db

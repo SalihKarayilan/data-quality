@@ -1,5 +1,5 @@
 import os
-from typing import Optional
+
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
@@ -29,7 +29,7 @@ NB_FEATURES = [
 ]
 
 BASELINE_PROFILES = {
-    ("raw", "orders"): {"rows": 153962.0, "null": 0.0095, "dup": 0.5016, "fresh": 0.5},
+    ("raw", "orders"): {"rows": 76731.0, "null": 0.0095, "dup": 0.0, "fresh": 0.5},
     ("raw", "payments"): {"rows": 76731.0, "null": 0.0, "dup": 0.0, "fresh": 0.5},
     ("ods", "customers"): {"rows": 1000.0, "null": 0.0, "dup": 0.0, "fresh": 0.0},
     ("ods", "orders"): {"rows": 76731.0, "null": 0.0095, "dup": 0.0, "fresh": 0.5},
@@ -224,7 +224,7 @@ def train_root_cause_classifier() -> GaussianNB:
     })
 
     upstream_api = pd.DataFrame({
-        "row_count_ratio": rng.normal(1.0, 0.03, n_samples),
+        "row_count_ratio": np.clip(rng.normal(1.0, 0.12, n_samples), 0.45, 1.30),
         "null_ratio": np.clip(rng.normal(0.08, 0.025, n_samples), 0.035, 0.30),
         "duplicate_ratio": np.clip(rng.normal(0.0, 0.002, n_samples), 0, 0.01),
         "freshness_delay_minutes": np.clip(rng.normal(2.0, 2.0, n_samples), 0, 15),
@@ -285,10 +285,13 @@ def train_root_cause_classifier() -> GaussianNB:
 def attach_gemini_explanations(anomalies: pd.DataFrame) -> pd.Series:
     """Gemini API ile kök neden açıklaması üretir; model adını .env (GEMINI_MODEL) üzerinden okur."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model_name = os.getenv("GEMINI_MODEL", "gemini-flash-latest").strip()
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    candidate_models = list(
+        dict.fromkeys([primary_model, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+    )
     is_pytest = bool(os.getenv("PYTEST_CURRENT_TEST"))
     use_live_api = bool(api_key) and (not is_pytest or api_key == "dummy_key")
-    client = genai.Client(api_key=api_key, http_options={"timeout": 8}) if use_live_api else None
+    client = genai.Client(api_key=api_key, http_options={"timeout": 10000}) if use_live_api else None
 
     cache = {}
     explanations = []
@@ -323,11 +326,14 @@ def attach_gemini_explanations(anomalies: pd.DataFrame) -> pd.Series:
         )
 
         text_out = None
-        try:
-            response = client.models.generate_content(model=model_name, contents=prompt)
-            text_out = response.text.strip().replace("\n", " ")
-        except Exception:
-            text_out = None
+        for model_name in candidate_models:
+            try:
+                response = client.models.generate_content(model=model_name, contents=prompt)
+                if response.text and response.text.strip():
+                    text_out = response.text.strip().replace("\n", " ")
+                    break
+            except Exception:
+                text_out = None
 
         final_text = text_out if text_out else fallback_text
         cache[cache_key] = final_text
@@ -336,8 +342,12 @@ def attach_gemini_explanations(anomalies: pd.DataFrame) -> pd.Series:
     return pd.Series(explanations, index=anomalies.index)
 
 
-def save_rca_reports(engine, rca_df: pd.DataFrame):
-    """Kök neden analiz sonuçlarını PostgreSQL quality.rca_reports tablosuna kaydeder."""
+def save_rca_reports(engine, rca_df: pd.DataFrame, measured_at=None):
+    """Kök neden analiz sonuçlarını PostgreSQL quality.rca_reports tablosuna kaydeder.
+
+    Geçmiş koşuların izlenebilmesi için tablo tümüyle TRUNCATE edilmez; yalnızca
+    aynı measured_at zaman damgasına ait önceki satırlar temizlenip güncel sonuç eklenir.
+    """
     create_sql = """
     CREATE TABLE IF NOT EXISTS quality.rca_reports (
         id SERIAL PRIMARY KEY,
@@ -355,7 +365,14 @@ def save_rca_reports(engine, rca_df: pd.DataFrame):
     """
     with engine.begin() as conn:
         conn.execute(text(create_sql))
-        conn.execute(text("TRUNCATE TABLE quality.rca_reports;"))
+        target_measured_at = measured_at
+        if target_measured_at is None and not rca_df.empty:
+            target_measured_at = rca_df["measured_at"].iloc[0]
+        if target_measured_at is not None:
+            conn.execute(
+                text("DELETE FROM quality.rca_reports WHERE measured_at = :measured_at;"),
+                {"measured_at": target_measured_at},
+            )
         if rca_df.empty:
             return
         for _, r in rca_df.iterrows():
@@ -386,23 +403,20 @@ def save_rca_reports(engine, rca_df: pd.DataFrame):
             )
 
 
-def run_rca(db_uri: Optional[str] = None) -> pd.DataFrame:
-    target_uri = db_uri or os.getenv("DB_URI", DEFAULT_DB_URI)
-    engine = create_engine(target_uri)
-    metrics_df = load_metrics(engine)
-    anomalies = detect_active_anomalies(metrics_df)
+def apply_deterministic_rules(anomalies: pd.DataFrame) -> pd.DataFrame:
+    """Deterministik öncelik ve yapısal/kural kontrollerini uygular."""
+    anomalies = anomalies.copy()
 
-    if anomalies.empty:
-        save_rca_reports(engine, pd.DataFrame())
-        print("Analiz tamamlandı: Aktif anomali bulunamadı (Sistem Sağlıklı).")
-        return pd.DataFrame()
-
-    clf = train_root_cause_classifier()
-    nb_input = anomalies[NB_FEATURES].copy()
-    nb_input["duplicate_ratio"] = anomalies["duplicate_delta"]
-    probs = clf.predict_proba(nb_input)
-    anomalies["predicted_root_cause"] = clf.classes_[np.argmax(probs, axis=1)]
-    anomalies["confidence"] = np.max(probs, axis=1).round(4)
+    # NULL sıçraması varken duplicate artışı ve ciddi gecikme yoksa UPSTREAM_API_FAILURE önceliği
+    null_spike_mask = (
+        (anomalies["null_delta"] > 0.03)
+        & (anomalies["duplicate_delta"] < 0.05)
+        & (anomalies["freshness_delay_minutes"] <= 30.0)
+    )
+    anomalies.loc[null_spike_mask, "predicted_root_cause"] = "UPSTREAM_API_FAILURE"
+    anomalies.loc[null_spike_mask, "confidence"] = np.maximum(
+        anomalies.loc[null_spike_mask, "confidence"], 0.9900
+    )
 
     # Deterministik yapısal/kural kontrolleri
     rule_mask = anomalies["rule_violation_ratio"] > 0.01
@@ -420,10 +434,34 @@ def run_rca(db_uri: Optional[str] = None) -> pd.DataFrame:
     anomalies.loc[drift_mask, "confidence"] = 1.0000
     anomalies.loc[drift_mask, "anomaly_score"] = np.minimum(anomalies.loc[drift_mask, "anomaly_score"], -0.2600)
 
+    return anomalies
+
+
+def run_rca(db_uri: str | None = None) -> pd.DataFrame:
+    target_uri = db_uri or os.getenv("DB_URI", DEFAULT_DB_URI)
+    engine = create_engine(target_uri)
+    metrics_df = load_metrics(engine)
+    latest_ts = metrics_df["measured_at"].max() if not metrics_df.empty else None
+    anomalies = detect_active_anomalies(metrics_df)
+
+    if anomalies.empty:
+        save_rca_reports(engine, pd.DataFrame(), measured_at=latest_ts)
+        print("Analiz tamamlandı: Aktif anomali bulunamadı (Sistem Sağlıklı).")
+        return pd.DataFrame()
+
+    clf = train_root_cause_classifier()
+    nb_input = anomalies[NB_FEATURES].copy()
+    nb_input["duplicate_ratio"] = anomalies["duplicate_delta"]
+    probs = clf.predict_proba(nb_input)
+    anomalies["predicted_root_cause"] = clf.classes_[np.argmax(probs, axis=1)]
+    anomalies["confidence"] = np.max(probs, axis=1).round(4)
+
+    anomalies = apply_deterministic_rules(anomalies)
+
     # Denetimli sınıflandırıcının HEALTHY bulduğu ve kural/şema ihlali olmayan satırları ele
     anomalies = anomalies[anomalies["predicted_root_cause"] != "HEALTHY"].reset_index(drop=True)
     if anomalies.empty:
-        save_rca_reports(engine, pd.DataFrame())
+        save_rca_reports(engine, pd.DataFrame(), measured_at=latest_ts)
         print("Analiz tamamlandı: Aktif anomali bulunamadı (Sistem Sağlıklı).")
         return pd.DataFrame()
 
@@ -435,7 +473,7 @@ def run_rca(db_uri: Optional[str] = None) -> pd.DataFrame:
     anomalies["is_match"] = anomalies["predicted_root_cause"] == anomalies["expected_root_cause"]
     anomalies["ai_explanation"] = attach_gemini_explanations(anomalies)
 
-    save_rca_reports(engine, anomalies)
+    save_rca_reports(engine, anomalies, measured_at=latest_ts)
 
     print("\n=== NAIVE BAYES + GEMINI KÖK NEDEN ANALİZİ (RCA) SONUÇLARI ===")
     cols = ["full_table", "column_name", "anomaly_score", "predicted_root_cause", "confidence", "expected_root_cause", "is_match"]

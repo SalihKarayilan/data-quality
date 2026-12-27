@@ -1,6 +1,6 @@
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from airflow import DAG
@@ -150,33 +150,37 @@ def run_dm_and_reconciliation():
 
 def collect_quality_metrics():
     engine = _get_engine()
-    measured_at = datetime.utcnow()
+    measured_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    freshness_utc_expr = (
+        "GREATEST(0, COALESCE(EXTRACT(EPOCH FROM "
+        "(CURRENT_TIMESTAMP - (MAX(loaded_at) AT TIME ZONE 'UTC'))) / 60.0, 0))"
+    )
     targets = [
         ("raw", "orders", None, "order_id",
          "customer_id IS NULL OR order_date IS NULL OR status IS NULL OR amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE order_id IS NULL OR amount < 0))::numeric / NULLIF(COUNT(*), 0), 0), 4)"),
         ("raw", "orders", "customer_id", "order_id",
          "customer_id IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("raw", "payments", None, "payment_id",
          "order_id IS NULL OR payment_method IS NULL OR paid_amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE payment_id IS NULL OR paid_amount < 0))::numeric / NULLIF(COUNT(*), 0), 0), 4)"),
         ("ods", "customers", None, "customer_id", "customer_name IS NULL OR email IS NULL", "0", "0", "0"),
         ("ods", "orders", None, "order_id",
          "customer_id IS NULL OR order_date IS NULL OR status IS NULL OR amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("ods", "orders", "customer_id", "order_id",
          "customer_id IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("ods", "payments", None, "payment_id", "order_id IS NULL OR paid_amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)", "0", "0"),
+         freshness_utc_expr, "0", "0"),
         ("dwh", "fact_sales", None, "order_id",
          "customer_id IS NULL OR order_amount IS NULL", "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE is_valid_customer = FALSE))::numeric / NULLIF(COUNT(*), 0), 0), 4)",

@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -32,7 +33,7 @@ for current_date in date_range:
     is_weekend = current_date.weekday() >= 5
     # Hafta içi ~1000, Hafta sonu ~500 sipariş
     daily_order_count = int(rng.normal(loc=500, scale=50)) if is_weekend else int(rng.normal(loc=1000, scale=100))
-    
+
     for _ in range(daily_order_count):
         order_records.append({
             "order_id": order_id_counter,

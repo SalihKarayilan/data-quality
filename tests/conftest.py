@@ -1,8 +1,9 @@
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -72,14 +73,18 @@ def reset_dwh_to_clean_baseline(engine):
         "payment_status": rng.choice(["PAID", "FAILED"], size=len(clean_orders), p=[0.96, 0.04]),
         "paid_amount": pd.to_numeric(clean_orders["amount"], errors="coerce").fillna(0.0),
         "paid_at": pd.to_datetime(clean_orders["order_date"]) + pd.to_timedelta(rng.integers(1, 15, size=len(clean_orders)), unit="m"),
-        "loaded_at": pd.Timestamp.now(),
+        "loaded_at": pd.Timestamp.now("UTC").tz_localize(None),
     })
     payments_df.to_sql("payments", engine, schema="raw", if_exists="append", index=False)
+
+    # PostgreSQL UTC saati ile tam hizalama (raw.orders ile birebir tutarlı)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE raw.payments SET loaded_at = CURRENT_TIMESTAMP;"))
 
 
 def execute_etl_and_collect_metrics(engine):
     """raw -> staging -> ods -> dwh -> dm dönüşümlerini çalıştırır ve 11 hedef için metrik toplar."""
-    measured_at = pd.Timestamp.now().to_pydatetime()
+    measured_at = datetime.now(UTC).replace(tzinfo=None)
 
     etl_sql = """
     TRUNCATE TABLE quality.quarantine_records;
@@ -179,32 +184,36 @@ def execute_etl_and_collect_metrics(engine):
         END;
     """
 
+    freshness_utc_expr = (
+        "GREATEST(0, COALESCE(EXTRACT(EPOCH FROM "
+        "(CURRENT_TIMESTAMP - (MAX(loaded_at) AT TIME ZONE 'UTC'))) / 60.0, 0))"
+    )
     targets = [
         ("raw", "orders", None, "order_id",
          "customer_id IS NULL OR order_date IS NULL OR status IS NULL OR amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE order_id IS NULL OR amount < 0))::numeric / NULLIF(COUNT(*), 0), 0), 4)"),
         ("raw", "orders", "customer_id", "order_id",
          "customer_id IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("raw", "payments", None, "payment_id",
          "order_id IS NULL OR payment_method IS NULL OR paid_amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE payment_id IS NULL OR paid_amount < 0))::numeric / NULLIF(COUNT(*), 0), 0), 4)"),
         ("ods", "customers", None, "customer_id", "customer_name IS NULL OR email IS NULL", "0", "0", "0"),
         ("ods", "orders", None, "order_id",
          "customer_id IS NULL OR order_date IS NULL OR status IS NULL OR amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("ods", "orders", "customer_id", "order_id",
          "customer_id IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)",
+         freshness_utc_expr,
          "0", "0"),
         ("ods", "payments", None, "payment_id", "order_id IS NULL OR paid_amount IS NULL",
-         "COALESCE(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(loaded_at))) / 60.0, 0)", "0", "0"),
+         freshness_utc_expr, "0", "0"),
         ("dwh", "fact_sales", None, "order_id",
          "customer_id IS NULL OR order_amount IS NULL", "0",
          "ROUND(COALESCE((COUNT(*) FILTER (WHERE is_valid_customer = FALSE))::numeric / NULLIF(COUNT(*), 0), 0), 4)",
@@ -291,6 +300,7 @@ def get_snapshot(engine) -> tuple[pd.DataFrame, dict]:
             LEFT JOIN quality.rca_reports r
               ON r.full_table = (m.layer_name || '.' || m.table_name)
              AND r.column_name = COALESCE(m.column_name, '-')
+             AND r.measured_at = m.measured_at
             ORDER BY CASE m.layer_name
                 WHEN 'raw' THEN 1 WHEN 'ods' THEN 2 WHEN 'dwh' THEN 3 WHEN 'dm' THEN 4
             END, full_table, column_name

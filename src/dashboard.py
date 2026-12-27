@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -8,13 +9,30 @@ import streamlit as st
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 
+SRC_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SRC_DIR.parent
+if str(SRC_DIR) not in sys.path:
+    sys.path.append(str(SRC_DIR))
+
+from demo_operations import (
+    DEMO_FAULT_SCENARIOS,
+    inject_demo_fault_and_analyze,
+    reset_system_to_healthy,
+)
+from root_cause_analysis import run_rca
+
 load_dotenv(override=True)
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_URI = os.getenv("DB_URI", "postgresql+psycopg2://datauser:datapass@localhost:5433/enterprise_dwh")
 
+RECON_BADGE_STYLES = {
+    "MATCHED": ("#15803d", "#dcfce7", "🟢 MATCHED"),
+    "QUARANTINED_DIFF": ("#c2410c", "#ffedd5", "🟠 QUARANTINED_DIFF"),
+    "MISMATCH": ("#b91c1c", "#fee2e2", "🔴 MISMATCH"),
+}
+
 st.set_page_config(
-    page_title="Kurumsal Veri Ambarı (6 Şema) — DQ & RCA Gözlemlenebilirlik Paneli",
+    page_title="6 Katmanlı DWH — Data Quality & RCA Observability",
     page_icon="🛡️",
     layout="wide",
 )
@@ -23,6 +41,22 @@ st.set_page_config(
 @st.cache_resource
 def get_engine(uri: str):
     return create_engine(uri, pool_pre_ping=True)
+
+
+def render_status_badge(status: str) -> str:
+    """Reconciliation durumu için renkli HTML durum rozeti üretir."""
+    fg, bg, label = RECON_BADGE_STYLES.get(status, ("#374151", "#f3f4f6", f"⚪ {status}"))
+    return (
+        f"<span style='display:inline-block;padding:4px 12px;border-radius:999px;"
+        f"font-weight:700;font-size:0.85rem;color:{fg};background-color:{bg};"
+        f"border:1px solid {fg}40;'>{label}</span>"
+    )
+
+
+def style_reconciliation_status(val: str) -> str:
+    """Reconciliation tablosu için hücre stilini döndürür."""
+    fg, bg, _ = RECON_BADGE_STYLES.get(str(val), ("#374151", "#f3f4f6", ""))
+    return f"color: {fg}; background-color: {bg}; font-weight: 700;"
 
 
 def table_exists(engine, schema: str, table: str) -> bool:
@@ -78,10 +112,12 @@ def load_rca_df(engine) -> pd.DataFrame:
                anomaly_score, predicted_root_cause, confidence,
                expected_root_cause, is_match, ai_explanation
         FROM quality.rca_reports
-        ORDER BY anomaly_score ASC, id ASC
+        ORDER BY measured_at DESC, anomaly_score ASC, id ASC
     """)
     df = pd.read_sql(q, engine)
     if not df.empty:
+        df["measured_at"] = pd.to_datetime(df["measured_at"])
+        df["analyzed_at"] = pd.to_datetime(df["analyzed_at"])
         df["anomaly_score"] = pd.to_numeric(df["anomaly_score"], errors="coerce")
         df["confidence"] = pd.to_numeric(df["confidence"], errors="coerce")
     return df
@@ -148,6 +184,8 @@ def load_schema_inventory_df(engine) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+engine = get_engine(DB_URI)
+
 st.sidebar.title("⚙️ Kontrol Paneli")
 if st.sidebar.button("🔄 Verileri Yenile", use_container_width=True):
     st.cache_data.clear()
@@ -159,60 +197,179 @@ selected_layers = st.sidebar.multiselect(
     default=["raw", "staging", "ods", "dwh", "dm"],
 )
 
-engine = get_engine(DB_URI)
+st.sidebar.divider()
+st.sidebar.subheader("🎛️ Operasyonel Demo Kontrolleri")
 
-st.title("🛡️ Kurumsal Veri Ambarı (6 Şema) — DQ & RCA Gözlemlenebilirlik Paneli")
-st.caption("`raw → staging → ods → dwh → dm → quality` • Mutabakat • Karantina • Isolation Forest + Naive Bayes + Gemini RCA • Pytest Senaryoları")
+selected_fault_label = st.sidebar.selectbox(
+    "Örnek Arıza Senaryosu",
+    options=list(DEMO_FAULT_SCENARIOS.keys()),
+)
+
+if st.sidebar.button("💉 Örnek Arıza Enjekte Et", use_container_width=True, type="primary"):
+    with st.spinner("Arıza enjekte ediliyor, ETL ve ML RCA çalıştırılıyor..."):
+        try:
+            feedback = inject_demo_fault_and_analyze(
+                engine, DB_URI, DEMO_FAULT_SCENARIOS[selected_fault_label]
+            )
+            st.session_state["op_feedback"] = ("warning", feedback)
+            st.rerun()
+        except Exception as exc:
+            st.session_state["op_feedback"] = ("error", f"Arıza enjeksiyonu başarısız: {exc}")
+
+if st.sidebar.button("🧠 RCA Analizini Yeniden Çalıştır", use_container_width=True):
+    with st.spinner("Isolation Forest + Naive Bayes + Gemini RCA çalıştırılıyor..."):
+        try:
+            res = run_rca(db_uri=DB_URI)
+            st.session_state["op_feedback"] = (
+                "info",
+                f"RCA yeniden çalıştırıldı. Son ölçümde aktif anomali sayısı: {len(res)}.",
+            )
+            st.rerun()
+        except Exception as exc:
+            st.session_state["op_feedback"] = ("error", f"RCA çalıştırma hatası: {exc}")
+
+if st.sidebar.button("🧹 Sistemi Temizle (Baseline)", use_container_width=True):
+    with st.spinner("Veri ambarı temiz sentetik baseline durumuna döndürülüyor..."):
+        try:
+            feedback = reset_system_to_healthy(engine, DB_URI)
+            st.session_state["op_feedback"] = ("success", feedback)
+            st.rerun()
+        except Exception as exc:
+            st.session_state["op_feedback"] = ("error", f"Temizleme hatası: {exc}")
+
+st.title("🛡️ 6 Katmanlı DWH — Data Quality & RCA Observability")
+st.caption(
+    "`raw → staging → ods → dwh → dm → quality` • Reconciliation • Quarantine • "
+    "Isolation Forest + Naive Bayes + Gemini RCA • Chaos Testing"
+)
+
+if "op_feedback" in st.session_state:
+    level, msg = st.session_state.pop("op_feedback")
+    getattr(st, level)(msg)
 
 metrics_df = load_metrics_df(engine)
-rca_df = load_rca_df(engine)
+rca_all_df = load_rca_df(engine)
 recon_df = load_reconciliation_df(engine)
 quarantine_df = load_quarantine_df(engine)
 test_logs_df = load_test_logs_df(engine)
 
+latest_metric_ts = metrics_df["measured_at"].max() if not metrics_df.empty else None
+if latest_metric_ts is not None and not rca_all_df.empty:
+    active_rca_df = rca_all_df[rca_all_df["measured_at"] == latest_metric_ts].copy()
+else:
+    active_rca_df = rca_all_df.copy()
+
 latest_recon = recon_df.iloc[0] if not recon_df.empty else None
 recon_status = latest_recon["reconciliation_status"] if latest_recon is not None else "BİLİNMİYOR"
 quarantined_cnt = int(latest_recon["quarantined_count"]) if latest_recon is not None else len(quarantine_df)
-active_anomalies_cnt = len(rca_df)
-max_delay = float(metrics_df["freshness_delay_minutes"].max()) if not metrics_df.empty else 0.0
+active_anomalies_cnt = len(active_rca_df)
+latest_metrics_all = (
+    metrics_df[metrics_df["measured_at"] == latest_metric_ts]
+    if latest_metric_ts is not None
+    else pd.DataFrame()
+)
+max_delay = (
+    float(latest_metrics_all["freshness_delay_minutes"].max())
+    if not latest_metrics_all.empty
+    else 0.0
+)
 
 c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Aktif Anomali (RCA)", active_anomalies_cnt)
-c2.metric("Katman Mutabakatı", recon_status)
-c3.metric("Karantina Kaydı", f"{quarantined_cnt:,}")
-c4.metric("Maks. Gecikme (dk)", f"{max_delay:.2f}")
-c5.metric("Geçen Senaryo", f"{int(test_logs_df['passed'].sum())}/{len(test_logs_df)}" if not test_logs_df.empty else "0/0")
+c1.metric("Aktif Anomali (Son Koşu)", active_anomalies_cnt)
+with c2:
+    st.markdown("**Layer Reconciliation**")
+    st.markdown(render_status_badge(recon_status), unsafe_allow_html=True)
+c3.metric("Quarantine Kaydı", f"{quarantined_cnt:,}")
+c4.metric("Max Freshness Delay (dk)", f"{max_delay:.2f}")
+c5.metric(
+    "Geçen Senaryo",
+    f"{int(test_logs_df['passed'].sum())}/{len(test_logs_df)}" if not test_logs_df.empty else "0/0",
+)
 
 st.divider()
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "🚨 Kök Neden Analizi (RCA)",
-    "📊 Kalite Metrikleri & 6 Şema",
-    "🚧 Mutabakat & Karantina",
-    "🧪 Kaos Testleri (BEFORE / AFTER)",
+    "📊 DQ Metrikleri & DWH Envanteri",
+    "⚖️ Reconciliation & Quarantine",
+    "🧪 Chaos Test Senaryoları",
 ])
 
 with tab1:
     st.subheader("Tespit Edilen Anomaliler ve Kök Neden Sınıflandırması")
-    if rca_df.empty:
-        st.success("Aktif anomali bulunamadı. Tüm izlenen katman ve tablolar sağlıklı durumda.")
+
+    run_options = ["En Son Koşu (Aktif Durum)"]
+    run_ts_map = {}
+    if not rca_all_df.empty:
+        run_counts = (
+            rca_all_df.groupby("measured_at", as_index=False)
+            .agg(anomali_sayisi=("id", "count"), analiz_zamani=("analyzed_at", "max"))
+            .sort_values("measured_at", ascending=False)
+        )
+        for _, r in run_counts.iterrows():
+            ts_val = r["measured_at"]
+            label = f"{ts_val.strftime('%Y-%m-%d %H:%M:%S')} ({int(r['anomali_sayisi'])} anomali)"
+            run_options.append(label)
+            run_ts_map[label] = ts_val
+        run_options.append("Tüm Geçmiş Koşular")
+
+    col_flt1, col_flt2 = st.columns([2, 1])
+    with col_flt1:
+        selected_run = st.selectbox(
+            "Geçmiş RCA Koşusu Filtresi (`quality.rca_reports`)",
+            options=run_options,
+            index=0,
+        )
+    with col_flt2:
+        cause_choices = (
+            sorted(rca_all_df["predicted_root_cause"].dropna().unique().tolist())
+            if not rca_all_df.empty
+            else []
+        )
+        selected_causes = st.multiselect(
+            "Kök Neden Sınıfı Filtresi",
+            options=cause_choices,
+            default=cause_choices,
+        )
+
+    if selected_run == "En Son Koşu (Aktif Durum)":
+        rca_view_df = active_rca_df.copy()
+    elif selected_run == "Tüm Geçmiş Koşular":
+        rca_view_df = rca_all_df.copy()
+    else:
+        rca_view_df = rca_all_df[rca_all_df["measured_at"] == run_ts_map[selected_run]].copy()
+
+    if selected_causes and not rca_view_df.empty:
+        rca_view_df = rca_view_df[rca_view_df["predicted_root_cause"].isin(selected_causes)]
+
+    if rca_view_df.empty:
+        if selected_run == "En Son Koşu (Aktif Durum)":
+            st.success("Son koşuda aktif anomali bulunamadı. Tüm izlenen katman ve tablolar sağlıklı durumda.")
+            if not rca_all_df.empty:
+                st.caption(
+                    f"Geçmiş koşularda kayıtlı {len(rca_all_df)} anomali kaydını görmek için yukarıdaki "
+                    "geçmiş koşu filtresini kullanabilirsiniz."
+                )
+        else:
+            st.info("Seçilen filtreye uygun RCA kaydı bulunamadı.")
     else:
         display_cols = [
-            "full_table", "column_name", "anomaly_score",
+            "measured_at", "full_table", "column_name", "anomaly_score",
             "predicted_root_cause", "confidence", "expected_root_cause", "is_match",
         ]
-        st.dataframe(rca_df[display_cols], use_container_width=True, hide_index=True)
+        st.dataframe(rca_view_df[display_cols], use_container_width=True, hide_index=True)
 
         st.subheader("Teknik Kök Neden Açıklamaları ve Aksiyon Önerileri")
-        for _, row in rca_df.iterrows():
+        for _, row in rca_view_df.iterrows():
             st.info(
                 f"**{row['full_table']}** (`{row['column_name']}`) — **{row['predicted_root_cause']}** "
-                f"(Güven: %{float(row['confidence']) * 100:.1f} | Skor: `{row['anomaly_score']}`)\n\n"
+                f"(Güven: %{float(row['confidence']) * 100:.1f} | Skor: `{row['anomaly_score']}` | "
+                f"Ölçüm: `{row['measured_at']}`)\n\n"
                 f"{row['ai_explanation']}"
             )
 
 with tab2:
-    st.subheader("Katman Bazlı Veri Kalitesi Metrikleri")
+    st.subheader("Katman Bazlı Data Quality Metrikleri")
     if metrics_df.empty:
         st.warning("Henüz `quality.data_quality_metrics` kaydı bulunmuyor.")
     else:
@@ -265,25 +422,38 @@ with tab2:
             )
             st.plotly_chart(fig_rows, use_container_width=True)
 
-    st.subheader("6 Şemalı Veri Ambarı Canlı Tablo Envanteri")
+    st.subheader("6 Katmanlı DWH Tablo Envanteri")
     inv_df = load_schema_inventory_df(engine)
     st.dataframe(inv_df, use_container_width=True, hide_index=True)
 
 with tab3:
-    st.subheader("Katmanlar Arası Mutabakat (`dm.layer_reconciliation_mart`)")
+    st.subheader("Layer Reconciliation (`dm.layer_reconciliation_mart`)")
     if recon_df.empty:
-        st.info("Mutabakat kaydı bulunamadı.")
+        st.info("Reconciliation kaydı bulunamadı.")
     else:
-        st.dataframe(recon_df, use_container_width=True, hide_index=True)
+        st.markdown(
+            f"**Güncel Reconciliation Durumu:** {render_status_badge(recon_status)}",
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "Durum Rozeti Açıklaması: 🟢 `MATCHED` (Katmanlar tam uyumlu) • "
+            "🟠 `QUARANTINED_DIFF` (Hatalı kayıtlar quarantine'a ayrıldı) • "
+            "🔴 `MISMATCH` (Beklenmeyen satır/tutar farkı)"
+        )
+        styled_recon = recon_df.style.map(
+            style_reconciliation_status,
+            subset=["reconciliation_status"],
+        )
+        st.dataframe(styled_recon, use_container_width=True, hide_index=True)
 
-    st.subheader("Karantinaya Alınan Kayıtlar (`quality.quarantine_records`)")
+    st.subheader("Quarantine Kayıtları (`quality.quarantine_records`)")
     if quarantine_df.empty:
-        st.success("Karantinada bekleyen hatalı kayıt bulunmuyor.")
+        st.success("Quarantine'da bekleyen hatalı kayıt bulunmuyor.")
     else:
         st.dataframe(quarantine_df, use_container_width=True, hide_index=True)
 
 with tab4:
-    st.subheader("Pytest Senaryo Sonuçları (`TC-01` – `TC-08`)")
+    st.subheader("Chaos & Regresyon Test Sonuçları (`TC-01` – `TC-08`)")
     md_report_path = PROJECT_ROOT / "reports" / "test_scenarios_report.md"
     if md_report_path.exists():
         st.caption(f"Rapor dosyası: `{md_report_path}`")

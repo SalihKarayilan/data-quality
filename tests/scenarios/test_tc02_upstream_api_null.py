@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from sqlalchemy import text
 
 
@@ -28,3 +29,5 @@ def test_tc02_upstream_api_null_spike(harness):
 
     assert "UPSTREAM_API_FAILURE" in set(rca_df["predicted_root_cause"])
     assert {"raw.orders", "ods.orders", "dwh.fact_sales"}.issubset(set(rca_df["full_table"]))
+    raw_causes = set(rca_df.loc[rca_df["full_table"] == "raw.orders", "predicted_root_cause"])
+    assert raw_causes == {"UPSTREAM_API_FAILURE"}, f"raw.orders yanlış sınıflandırıldı: {raw_causes}"

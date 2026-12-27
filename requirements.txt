@@ -1,0 +1,25 @@
+# Kurumsal Veri Kalitesi ve Kök Neden Analizi (DQ & RCA) Bağımlılıkları
+# Not: Apache Airflow 3.3.2 Docker Compose üzerinden çalışır (docker-compose.yaml).
+
+# Veri işleme ve makine öğrenmesi
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.5.0
+Faker>=24.0.0
+
+# Veritabanı ve ortam yapılandırması
+SQLAlchemy>=2.0.0
+psycopg2-binary>=2.9.9
+python-dotenv>=1.0.0
+
+# Üretken Yapay Zekâ (Gemini RCA açıklamaları)
+google-genai>=1.0.0
+
+# Gözlemlenebilirlik paneli ve raporlama
+streamlit>=1.38.0
+plotly>=5.22.0
+tabulate>=0.9.0
+
+# Test ve kod kalitesi (CI/CD)
+pytest>=8.0.0
+ruff>=0.6.0
